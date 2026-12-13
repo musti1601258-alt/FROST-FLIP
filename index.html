@@ -219,7 +219,7 @@ svg.i{width:1.3em;height:1.3em;fill:currentColor;flex:none}
 .pill{background:rgba(10,18,42,.78);border:1.5px solid var(--ice)}
 .plate{background:rgba(10,18,42,.78);border:1.5px solid var(--ice)}
 /* paneller: cam + gradyan çerçeve */
-.board,#gameover-screen .board{background:rgba(10,18,42,.78);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:0;border-radius:20px;box-shadow:inset 0 0 22px rgba(var(--glow),.1),0 0 16px rgba(var(--glow),.12)}
+.board,#gameover-screen .board{background:rgba(10,18,42,.9);border:0;border-radius:20px;box-shadow:inset 0 0 22px rgba(var(--glow),.1),0 0 16px rgba(var(--glow),.12)}
 .board::before,#gameover-screen .board::before{left:0;top:0;right:0;bottom:0;width:auto;height:auto;border:0;padding:1.5px;border-radius:20px;background:linear-gradient(135deg,var(--ice),var(--acc2));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask-composite:exclude;filter:none}
 .board::after,#gameover-screen .board::after{display:none}
 #end-xp,#menu-goal-bar{background:linear-gradient(90deg,var(--ice),var(--acc2))}
@@ -235,9 +235,9 @@ svg.i{width:1.3em;height:1.3em;fill:currentColor;flex:none}
 #gameover-screen .ribbon{background:rgba(10,18,42,.85);border:2px solid var(--ice);border-radius:18px;position:relative}
 #gameover-screen .ribbon::after{content:'';position:absolute;left:20px;bottom:-8px;width:13px;height:13px;background:#0a122a;border-right:2px solid var(--ice);border-bottom:2px solid var(--ice);transform:rotate(45deg)}
 /* ana menü konuşma balonu */
-.stage .mbub{position:absolute;right:50%;top:3%;max-width:50%;z-index:2;padding:6px 12px;border:2px solid var(--ice);border-radius:14px;background:rgba(10,18,42,.88);color:#fff;font-weight:800;font-size:.72rem;line-height:1.25;letter-spacing:.4px;text-align:center;pointer-events:none;box-shadow:0 0 12px rgba(var(--glow),.4)}
+.stage .mbub{position:absolute;left:50%;top:3%;max-width:50%;z-index:2;padding:6px 12px;border:2px solid var(--ice);border-radius:14px;background:rgba(10,18,42,.42);color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.85);font-weight:800;font-size:.72rem;line-height:1.25;letter-spacing:.4px;text-align:center;pointer-events:none;box-shadow:0 0 12px rgba(var(--glow),.4)}
 .stage .mbub[hidden]{display:none}
-.stage .mbub::after{content:'';position:absolute;right:16px;bottom:-7px;width:11px;height:11px;background:#0a122a;border-right:2px solid var(--ice);border-bottom:2px solid var(--ice);transform:rotate(45deg)}
+.stage .mbub::after{content:'';position:absolute;left:16px;bottom:-7px;width:11px;height:11px;background:rgba(10,18,42,.42);border-right:2px solid var(--ice);border-bottom:2px solid var(--ice);transform:rotate(45deg)}
 .stage .mbub.pop{animation:mbpop .35s ease-out}
 @keyframes mbpop{from{opacity:0;transform:translateY(6px) scale(.85)}to{opacity:1;transform:none}}
 /* oyun sonu: karakter + konuşma balonu */
@@ -2184,7 +2184,7 @@ function triggerGameOver() {
         syncCosmosScore();
         score = maxFloor * 25 + bonusScore + cosmosBonus;
     }
-    gameState = STATE.GAMEOVER;
+    gameState = STATE.GAMEOVER; overAt = performance.now();
     sound.playGameOver();
     triggerShake(14, 0.45);
 
@@ -2858,6 +2858,7 @@ function roundRect(ctx, x, y, width, height, radius) {
 // ==========================================
 // 10. ANA OYUN DÖNGÜSÜ (60Hz / 120Hz BAĞIMSIZ)
 // ==========================================
+let overAt = 0;
 let lastTimestamp = 0, needsDraw = true, drawnW = 0, drawnH = 0;
 
 let frameEma = 16.7, qualityTimer = 0;
@@ -2872,7 +2873,7 @@ function gameLoop(timestamp) {
     qualityTimer += raw;
     if (qualityTimer > 1500) {
         qualityTimer = 0;
-        if (frameEma > 21 && dprCap > 1) { dprCap = Math.max(1, dprCap - 0.25); resizeCanvas(); }
+        if (frameEma > 21 && frameEma < 30 && dprCap > 1.25) { dprCap = Math.max(1.25, dprCap - 0.25); resizeCanvas(); }   // 30 kareye kilitli (düşük güç) cihazda çözünürlük düşürme: işe yaramaz
     }
 
     syncViewHeight();
@@ -2883,7 +2884,7 @@ function gameLoop(timestamp) {
     const steps = Math.max(1, Math.ceil(dt / 0.02));
     for (let i = 0; i < steps; i++) update(dt / steps);
     // Menü tuvali tamamen kapatır: boşuna çizme. Duraklatmada son kare kalır.
-    if (gameState === STATE.PLAYING || gameState === STATE.GAMEOVER || needsDraw) { draw(); needsDraw = false; }
+    if (gameState === STATE.PLAYING || (gameState === STATE.GAMEOVER && timestamp - overAt < 450) || needsDraw) { draw(); needsDraw = false; }
 
     requestAnimationFrame(gameLoop);
 }
@@ -2916,7 +2917,8 @@ const SKINS = [
 
 // Karakterlerin kendine has replikleri: menu = ana menü, over = oyun sonu
 const SKIN_LINES = {
-    frost:    { towers: {
+    frost:    { all: { menu: ['Başın öne eğilmesin, aldırma Buzcuk aldırma...'], over: ['Başın öne eğilmesin, aldırma Buzcuk aldırma...'] },
+                towers: {
                     ice:    { menu: ['Ben hazırım da, seni bilemiyorum tabii...', 'Hmm... bi şey mi diyodun? Dalmışım da.'],
                               over: ['Ben naabıyım ayağım kaydı...', 'Hadi lan bidaha... olacak olacak...'] },
                     lava:   { menu: ['I lav yu... yani seni lavıyorum.', 'Şöyle buzz gibi bi soğuk su... iyi giderdi.', 'Siparişler verildi: ateşten gömlek.'],
@@ -2947,6 +2949,19 @@ const SHARED_LINES = [
     ['Anlarsın yalnız kaldın mı bu dünyada...', 'over'],
     ['Ben ne sana taparım, ne seni ararım, ne trip atarım.', 'both'],
     ['Sen ne beni oyala, ne omuz ovala, işime bakarım.', 'both'],
+    ['İyiii de bundan bana ne?', 'both'],
+    ['Tozluderede değilsin, kendine gel.', 'over'],
+    ['Gülümse, çekiyorum.', 'menu'],
+    ['Görebileceğim bi yerde dur.', 'menu'],
+    ['Bana her şey seni hatırlatıyo...', 'both'],
+    ['Bir gün gitsen bile hatıran yeter...', 'over'],
+    ['Benimle oynar mısın?', 'menu'],
+    ['Hasbinallah ya sabır...', 'over'],
+    ['Ayağını battaniyene göre uzat.', 'over'],
+    ['Ne zamana kadar benlesin?', 'menu'],
+    ['Henüz ona karar vermedim...', 'both'],
+    ['Düşünüyorum, öyleyse varım. Üşeniyorum, öyleyse yarın...', 'both'],
+    ['Gülü sevsek de dikenine katlanamayız bazen...', 'both'],
 ];
 const lastLine = {}, lineBags = {};
 // Karışık sıra: liste bitmeden aynı cümle tekrar etmez, her tur sıra rastgele
@@ -2960,7 +2975,8 @@ function bagPick(key, arr) {
     return lastLine[key] = bag.pop();
 }
 function pickLine(id, kind, tower) {
-    const own = (((SKIN_LINES[id] || {}).towers || {})[tower] || {})[kind] || [];
+    const sk = SKIN_LINES[id] || {};
+    const own = ((((sk.towers || {})[tower] || {})[kind]) || []).concat((sk.all || {})[kind] || []);
     const pool = SHARED_LINES.filter(l => (l[1] === 'both' || l[1] === kind) && (!l[2] || l[2] === tower)).map(l => l[0]);
     const usePool = pool.length && (!own.length || Math.random() < 0.5);
     const arr = usePool ? pool : own;
@@ -3564,12 +3580,16 @@ function buildPlat(rg) {
     const core = c.createRadialGradient(160, 210, 2, 160, 210, 46); core.addColorStop(0, 'rgba(255,255,255,.75)'); core.addColorStop(1, 'rgba(' + rg + ',.1)');
     c.save(); c.translate(160, 210); c.scale(1, .17); c.translate(-160, -210); c.fillStyle = core; c.beginPath(); c.arc(160, 210, 46, 0, Math.PI * 2); c.fill(); c.restore();
 }
+function skinRg(s) {   // karakterin gövde rengi (biraz açılmış) → 'r,g,b'
+    const h = s.body[1], m = .25, ch = i => Math.round(parseInt(h.substr(1 + i * 2, 2), 16) * (1 - m) + 255 * m);
+    return ch(0) + ',' + ch(1) + ',' + ch(2);
+}
 function animateHero(t) {
     requestAnimationFrame(animateHero);
     if (gameState !== STATE.MENU || openSheetNow() || t - heroLast < 20) return;
     heroLast = t;
-    const s = SKINS.find(k => k.id === heroPeek) || currentSkin(), rg = theme.aurora[0], c = heroCtx;
-    if (platKey !== theme.id) { platKey = theme.id; buildPlat(rg); }
+    const s = SKINS.find(k => k.id === heroPeek) || currentSkin(), rg = skinRg(s), c = heroCtx;
+    if (platKey !== s.id) { platKey = s.id; buildPlat(rg); }
     const bob = Math.sin(t / 650) * 7, sw = t / 700;
     c.clearRect(0, 0, 320, 260);
     c.drawImage(platCv, 0, 0);
